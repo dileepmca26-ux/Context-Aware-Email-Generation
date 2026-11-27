@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Email Prompt Delivery</title>
+<style>
+:root{--bg:#f3f5f2;--surface:#fff;--ink:#1c2420;--mute:#5d6b63;--line:#d3dad5;--accent:#1f5f4a;--accent-ink:#fff;--warn:#8a5a00;--warnbg:#fbf1d9;--code:#eef2ef;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141a17;--surface:#1c2420;--ink:#e8eeea;--mute:#9aa9a0;--line:#33403a;--accent:#5fc3a0;--accent-ink:#0d1a14;--warn:#f0c978;--warnbg:#3a2f12;--code:#111714}}
+:root[data-theme="dark"]{--bg:#141a17;--surface:#1c2420;--ink:#e8eeea;--mute:#9aa9a0;--line:#33403a;--accent:#5fc3a0;--accent-ink:#0d1a14;--warn:#f0c978;--warnbg:#3a2f12;--code:#111714}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Georgia,"Iowan Old Style",serif}
+main{max-width:760px;margin:0 auto;padding:32px 20px 64px}
+h1{font-size:30px;line-height:1.15;margin:0 0 6px;letter-spacing:-.01em}
+.sub{color:var(--mute);margin:0 0 28px;max-width:60ch}
+form,.out{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:22px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.full{grid-column:1/-1}
+label{display:block;font:600 14px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif;margin-bottom:5px}
+label small{font-weight:400;color:var(--mute)}
+input,select,textarea{width:100%;font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:9px 10px}
+textarea{min-height:84px;resize:vertical}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.note{font:13px/1.4 system-ui,sans-serif;color:var(--warn);background:var(--warnbg);border-radius:6px;padding:9px 12px;margin-top:16px}
+.note[hidden]{display:none}
+.out{margin-top:22px}
+button{font:600 15px/1 system-ui,-apple-system,"Segoe UI",sans-serif;border-radius:6px;padding:12px 18px;cursor:pointer;border:1px solid var(--accent)}
+.primary{background:var(--accent);color:var(--accent-ink)}
+.ghost{background:transparent;color:var(--accent)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.hint{font:13px/1.4 system-ui,sans-serif;color:var(--mute)}
+#reveal{margin-top:16px;border-top:1px solid var(--line);padding-top:16px}
+#prompt{display:none;margin:14px 0 0;background:var(--code);border:1px solid var(--line);border-radius:8px;padding:16px;white-space:pre-wrap;word-wrap:break-word;font:13.5px/1.6 ui-monospace,Menlo,Consolas,monospace;max-height:480px;overflow:auto}
+#prompt.open{display:block}
+#email{margin:14px 0 0;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:18px;white-space:pre-wrap;word-wrap:break-word;font:15.5px/1.65 Georgia,"Iowan Old Style",serif;min-height:60px}
+.sep{margin-top:22px;border-top:1px solid var(--line);padding-top:18px}
+@media (max-width:560px){.grid{grid-template-columns:1fr}h1{font-size:25px}}
+@media (prefers-reduced-motion:no-preference){#prompt.open{animation:rv .25s ease-out}@keyframes rv{from{opacity:0}to{opacity:1}}}
+</style>
+</head>
+<body>
+<main>
+<h1>Context-aware email prompt</h1>
+<p class="sub">Describe the situation once. The page builds a ready-to-use prompt that tells an AI to draft your email without inventing details. Missing facts become placeholders.</p>
+
+<form id="f" autocomplete="off" onsubmit="return false">
+<div class="grid">
+<div class="full"><label for="situation">Situation <small>(what is happening, in your words)</small></label>
+<textarea id="situation" placeholder="e.g. I need to ask my manager for a deadline extension on the Q3 report."></textarea></div>
+<div><label for="purpose">Purpose of the email</label>
+<input id="purpose" placeholder="e.g. Request an extension"></div>
+<div><label for="recipient">Recipient <small>(name or role)</small></label>
+<input id="recipient" placeholder="e.g. my manager"></div>
+<div><label for="sender">Your name</label>
+<input id="sender" placeholder="e.g. Asha Rao"></div>
+<div><label for="tone">Tone</label>
+<select id="tone"><option>Formal</option><option selected>Professional</option><option>Polite and friendly</option><option>Apologetic</option><option>Firm but respectful</option><option>Appreciative</option><option>Urgent</option></select></div>
+<div><label for="words">Word limit <small>(maximum)</small></label>
+<input id="words" type="number" min="20" max="1000" value="120"></div>
+<div><label for="reason">Reason or background you want included <small>(optional)</small></label>
+<input id="reason" placeholder="Only what is true and relevant"></div>
+<div class="full"><label for="points">Key points to include <small>(one per line)</small></label>
+<textarea id="points" placeholder="New deadline: Friday&#10;Draft is 80% complete"></textarea></div>
+<div class="full"><label for="ask">Action or call to action <small>(optional)</small></label>
+<input id="ask" placeholder="e.g. Please confirm if Friday works"></div>
+</div>
+<div id="miss" class="note" hidden></div>
+</form>
+
+<section class="out" aria-live="polite">
+<div class="row">
+<button class="primary" id="gen" type="button">Generate prompt</button>
+<span class="hint" id="state">The prompt stays hidden until you open it.</span>
+</div>
+<div id="reveal" hidden>
+<div class="row">
+<button class="ghost" id="toggle" type="button" aria-expanded="false" aria-controls="prompt">Show prompt</button>
+<button class="ghost" id="copy" type="button" hidden>Copy prompt</button>
+<span class="hint" id="wc"></span>
+</div>
+<pre id="prompt" tabindex="0"></pre>
+</div>
+<div id="emailsec" class="sep" hidden>
+<div class="row">
+<strong style="font:600 16px system-ui,sans-serif">Generated email</strong>
+<button class="ghost" id="ecopy" type="button" hidden>Copy email</button>
+<span class="hint" id="ewc"></span>
+</div>
+<div id="email" role="region" aria-label="Generated email"></div>
+<p class="hint" id="estate"></p>
+</div>
+</section>
+</main>
+
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+var built="";
+function val(i){return $(i).value.trim()}
+function build(){
+  var sit=val("situation"),pur=val("purpose"),rec=val("recipient"),snd=val("sender"),
+      tone=$("tone").value,lim=parseInt($("words").value,10)||120,rea=val("reason"),ask=val("ask"),
+      pts=val("points").split(/\n+/).map(function(s){return s.trim()}).filter(Boolean);
+  var miss=[];
+  if(!sit)miss.push("situation");
+  if(!pur)miss.push("purpose");
+  if(!rec)miss.push("recipient [RECIPIENT_NAME]");
+  if(!snd)miss.push("your name [SENDER_NAME]");
+  var n=$("miss");
+  if(miss.length){n.hidden=false;n.textContent="Not provided: "+miss.join(", ")+". The prompt will tell the AI to use placeholders for these instead of guessing."}else{n.hidden=true}
+  var NP="[NOT PROVIDED]";
+  var body=[
+"You are a professional email-writing assistant. Draft one email based ONLY on the user input below.",
+"",
+"=== USER INPUT ===",
+"Situation: "+(sit||NP),
+"Purpose of email: "+(pur||NP),
+"Recipient: "+(rec||NP),
+"Sender name: "+(snd||NP),
+"Tone: "+tone,
+"Maximum length: "+lim+" words (applies to the full email body, including greeting and sign-off)",
+"Reason / background to include: "+(rea||NP),
+"Key points to include:"+(pts.length?"\n"+pts.map(function(p){return "- "+p}).join("\n"):" "+NP),
+"Call to action: "+(ask||NP),
+"",
+"=== RULES (follow all of them) ===",
+"1. TONE: Write in a "+tone.toLowerCase()+" tone throughout. Keep the language professional, courteous and free of slang, filler and over-apologising.",
+"2. NO INVENTED DETAILS: Do not make up names, dates, times, numbers, reasons, excuses, personal circumstances, relationships, past events or promises that are not in the user input. Do not guess why something happened.",
+"3. WORD LIMIT: The email must not exceed "+lim+" words. Aim for about 80-100% of the limit unless the content clearly needs less. Never go over.",
+"4. RELEVANCE: Include only information that supports the stated purpose. Leave out anything unrelated, repeated or merely decorative.",
+"5. MISSING DETAILS: If an essential detail is marked [NOT PROVIDED] or is otherwise missing, insert a clear placeholder in square brackets, for example [RECIPIENT_NAME], [SENDER_NAME], [DATE], [REASON], [DEADLINE]. Never fill the gap with an assumption.",
+"6. NO EXTRAS: Do not add facts, offers, attachments or commitments the user did not mention.",
+"",
+"=== OUTPUT FORMAT ===",
+"Subject: <concise, specific subject line>",
+"",
+"<Greeting using the recipient's name or [RECIPIENT_NAME]>,",
+"",
+"<Opening line stating the purpose>",
+"<Short body paragraph(s) using only the provided points>",
+"<Clear closing line or call to action, only if provided or clearly implied by the purpose>",
+"",
+"<Sign-off appropriate to the tone>,",
+"<Sender name or [SENDER_NAME]>",
+"",
+"After the email, add one line starting with \"Placeholders used:\" listing every placeholder you inserted (or \"None\"). Output nothing else: no explanations, no commentary."
+  ];
+  return body.join("\n");
+}
+function count(s){return s.trim().split(/\s+/).length}
+$("gen").onclick=function(){
+  built=build();
+  var p=$("prompt");
+  p.textContent=built;
+  p.classList.remove("open");
+  $("toggle").textContent="Show prompt";
+  $("toggle").setAttribute("aria-expanded","false");
+  $("copy").hidden=true;
+  $("wc").textContent="";
+  $("reveal").hidden=false;
+  $("state").textContent="Prompt ready (hidden until you open it). Drafting your email below.";
+  makeEmail();
+};
+var ctl=null,emailText="";
+function emailOnly(t){return t.split(/\n+\s*Placeholders used:/i)[0].trim()}
+function makeEmail(){
+  var el=$("email"),st=$("estate"),lim=parseInt($("words").value,10)||120;
+  $("emailsec").hidden=false;el.textContent="";$("ecopy").hidden=true;$("ewc").textContent="";
+  st.textContent="Drafting email\u2026";
+  if(ctl)ctl.abort();
+  var me=ctl=new AbortController();
+  (async function(){
+    var sample=null;
+    try{sample=await window.claude.use("sample")}catch(e){}
+    if(!sample){st.textContent="Email drafting isn\u2019t available in this view. Open the prompt, copy it and paste it into an AI tool.";return}
+    try{
+      var r=await sample(built,{signal:me.signal,cache:false,onText:function(o){if(ctl===me)el.textContent=o.text}});
+      if(ctl!==me)return;
+      emailText=r.text.trim();el.textContent=emailText;
+      var body=emailOnly(emailText).replace(/^\s*Subject:.*$/im,"").trim();
+      var n=body?count(body):0;
+      $("ewc").textContent=n+" words in body (limit "+lim+")";
+      st.textContent="Email ready. Check any [PLACEHOLDERS] before sending.";
+      $("ecopy").hidden=false;
+    }catch(e){
+      if(ctl!==me||(e&&e.name==="AbortError"))return;
+      st.textContent=(e&&e.code==="rate_limited")?"Too many requests. Wait a moment and generate again.":"The email couldn\u2019t be drafted. Click Generate prompt to retry.";
+    }
+  })();
+}
+$("ecopy").onclick=function(){
+  var b=this,t=emailOnly(emailText),done=function(){b.textContent="Copied";setTimeout(function(){b.textContent="Copy email"},1500)};
+  try{navigator.clipboard.writeText(t).then(done,fb)}catch(e){fb()}
+  function fb(){var r=document.createRange();r.selectNodeContents($("email"));var s=window.getSelection();s.removeAllRanges();s.addRange(r);try{document.execCommand("copy");done()}catch(e){b.textContent="Select and copy manually"}}
+};
+$("toggle").onclick=function(){
+  var p=$("prompt"),open=!p.classList.contains("open");
+  p.classList.toggle("open",open);
+  this.textContent=open?"Hide prompt":"Show prompt";
+  this.setAttribute("aria-expanded",String(open));
+  $("copy").hidden=!open;
+  $("wc").textContent=open?count(built)+" words":"";
+};
+$("copy").onclick=function(){
+  var b=this,done=function(){b.textContent="Copied";setTimeout(function(){b.textContent="Copy prompt"},1500)};
+  try{
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(built).then(done,fallback)}else{fallback()}
+  }catch(e){fallback()}
+  function fallback(){
+    var r=document.createRange();r.selectNodeContents($("prompt"));
+    var s=window.getSelection();s.removeAllRanges();s.addRange(r);
+    try{document.execCommand("copy");done()}catch(e){b.textContent="Select and copy manually"}
+  }
+};
+})();
+</script>
+</body>
+</html>
